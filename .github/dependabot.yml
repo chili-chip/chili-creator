@@ -29,9 +29,9 @@ updates:
         patterns:
           - "*"
         update-types: ["minor", "patch"]
-  # The npm that CI runs (.github/npm, chili-platform #199), apart from the app's packages.
+  # The npm that CI runs (ci/npm, chili-platform #199), apart from the app's packages.
   - package-ecosystem: "npm"
-    directory: "/.github/npm"
+    directory: "/ci/npm"
     schedule:
       interval: "weekly"
     cooldown:
