@@ -25,6 +25,17 @@ async function open() {
 const coin = ['..4444..', '.444444.', '44c44444', '44c44444', '44444444', '44444444', '.444444.', '..4444..'];
 
 describe('Chili RPG agent tools', () => {
+  it('tags what the agent made as art, text or code (#76)', async () => {
+    const { call, creator, platform } = await open();
+    const id = String(platform.games[0]!.id);
+    await call('rpg_play', { buttons: ['a'] });
+    expect(creator.projects.agentAiOf(id)).toEqual([]);
+    await call('rpg_set_picture', { rows: coin });
+    expect(creator.projects.agentAiOf(id)).toEqual(['art']);
+    await call('rpg_set_dialogue', { id: 'hi', dialogue: { lines: [{ text: 'Hello' }] } });
+    expect(creator.projects.agentAiOf(id)).toEqual(['art', 'text', 'code']);
+  });
+
   it('rpg_get_game gives the game, with pictures only when asked', async () => {
     const { call } = await open();
     const game = await call('rpg_get_game');

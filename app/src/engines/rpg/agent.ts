@@ -1,5 +1,6 @@
 import { defineAgentTool, docOf, editDoc, picture, type AgentTool, type JsonSchema } from '../../agent';
 import type { Creator } from '../../creator';
+import type { AiUseKind } from '../../chili-api';
 import { encodePng, pngDataUrl } from '../../export/png';
 import {
   addPicture,
@@ -43,6 +44,13 @@ const EVENT =
   '{"warp", "x", "y"}, {"say": dialogue}, {"quest", "stage"} or {"quest", "done": true}, {"sound"}, {"save": true}, {"end": "win"|"lose"}, {"remove": true}.';
 const fields = (description: string): JsonSchema => ({ type: 'object', description: `${description} A field set to null is removed.` });
 const id = (what: string): JsonSchema => str(`The ${what}'s id: 1 to 24 lower case letters, digits, - or _.`);
+/** What removing each kind of thing changes for players. */
+const removeKinds: Record<'character' | 'item' | 'dialogue' | 'quest', readonly AiUseKind[]> = {
+  character: ['art', 'code'],
+  item: ['art', 'code'],
+  dialogue: ['text'],
+  quest: ['text', 'code'],
+};
 const buttonNames = Object.keys(RPG_BUTTONS) as (keyof typeof RPG_BUTTONS)[];
 
 // --- Helpers -----------------------------------------------------------------
@@ -142,6 +150,7 @@ export const rpgAgentTools: AgentTool[] = [
     lose?: unknown;
   }>({
     name: 'rpg_set_game',
+    aiKinds: ['art', 'text', 'code'],
     title: 'Set Chili RPG game',
     description:
       'Game and hero settings, as in the file: author, background ("#rrggbb"), start {room, x, y}, rules {step_ms, repeat_ms, diagonal, bag, spread, crit}, ' +
@@ -181,6 +190,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ number?: number; rows: string[] }>({
     name: 'rpg_set_picture',
+    aiKinds: ['art'],
     title: 'Set picture',
     description: 'Draws a picture: 8 rows of 8 characters, 0 to f a Sweetie 16 colour, "." clear. Without number it adds one. Gives back its number, which tiles, characters and items use.',
     inputSchema: { type: 'object', properties: { number: int(0, LIMITS.pictures - 1), rows: { type: 'array', items: { type: 'string' } } }, required: ['rows'] },
@@ -197,6 +207,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ key?: string; sprite?: number | number[]; frame_ms?: number | null; solid?: boolean | null; water?: boolean | null; save?: boolean | null; damage?: number | null }>({
     name: 'rpg_set_tile',
+    aiKinds: ['art', 'code'],
     title: 'Set tile',
     description: 'Adds a tile type (no key) or changes one: sprite (a picture number, or up to 4 to animate), frame_ms, solid, water, save, damage. null removes a field. Gives back its key.',
     inputSchema: {
@@ -225,6 +236,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ key: string }>({
     name: 'rpg_remove_tile',
+    aiKinds: ['art'],
     title: 'Remove tile',
     description: 'Removes a tile type. The first other tile takes its place on the ground; on the top layer its cells become empty.',
     inputSchema: { type: 'object', properties: { key: str() }, required: ['key'] },
@@ -240,6 +252,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id?: string; width?: number; height?: number }>({
     name: 'rpg_add_room',
+    aiKinds: ['art'],
     title: 'Add room',
     description: 'Adds a room filled with the first tile, 16x16 by default and up to 64x64. Rooms bigger than the screen scroll.',
     inputSchema: { type: 'object', properties: { id: id('room'), width: int(16, 64), height: int(16, 64) } },
@@ -254,6 +267,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; newId?: string; name?: string | null; ground?: string[]; top?: string[] | null; music?: string | null }>({
     name: 'rpg_set_room',
+    aiKinds: ['art'],
     title: 'Set room',
     description:
       'Changes a room: name, the whole ground (rows of tile keys, all the same width), the top layer drawn over people (same size; a space is empty; null removes it), ' +
@@ -287,6 +301,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; width: number; height: number }>({
     name: 'rpg_resize_room',
+    aiKinds: ['art'],
     title: 'Resize room',
     description: 'Changes a room size, 16 to 64 each way. New cells get the first tile; what ends up outside is dropped, and the start and warps move in.',
     inputSchema: { type: 'object', properties: { id: str(), width: int(16, 64), height: int(16, 64) }, required: ['id', 'width', 'height'] },
@@ -300,6 +315,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ room: string; layer?: 'ground' | 'top'; x: number; y: number; key: string; width?: number; height?: number }>({
     name: 'rpg_paint',
+    aiKinds: ['art'],
     title: 'Paint',
     description: 'Paints a tile key on a cell, or a block of width x height cells from x, y. On the top layer, " " is empty.',
     inputSchema: {
@@ -330,6 +346,7 @@ export const rpgAgentTools: AgentTool[] = [
     start?: boolean;
   }>({
     name: 'rpg_place',
+    aiKinds: ['art', 'code'],
     title: 'Place',
     description:
       'Places one thing on a cell: a character (kind id), an item (item id, count), a warp {to: room, x, y}, a trigger {if, do, else, once} ' +
@@ -381,6 +398,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ room: string; x: number; y: number }>({
     name: 'rpg_clear_cell',
+    aiKinds: ['art', 'code'],
     title: 'Clear cell',
     description: 'Removes the characters, items, warps and triggers on a cell. The tiles and the start stay.',
     inputSchema: { type: 'object', properties: { room: str(), x: coord, y: coord }, required: ['room', 'x', 'y'] },
@@ -394,6 +412,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string }>({
     name: 'rpg_remove_room',
+    aiKinds: ['art', 'code'],
     title: 'Remove room',
     description: 'Removes a room and the warps into it. Not the start room.',
     inputSchema: { type: 'object', properties: { id: str() }, required: ['id'] },
@@ -416,6 +435,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ room?: string }>({
     name: 'rpg_set_cover',
+    aiKinds: ['art'],
     title: 'Set cover',
     description: 'Makes the first 16x16 tiles of a room the game cover on the platform. The start room when none is given.',
     inputSchema: { type: 'object', properties: { room: str() } },
@@ -435,6 +455,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; newId?: string; character?: Record<string, unknown> }>({
     name: 'rpg_set_character',
+    aiKinds: ['art', 'text', 'code'],
     title: 'Set character',
     description:
       'Adds or changes a kind of character, with its fields as in the file: name, sprite, frames, friendly, brain (still, wander, chase, guard, patrol, coward), ' +
@@ -446,6 +467,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; newId?: string; item?: Record<string, unknown> }>({
     name: 'rpg_set_item',
+    aiKinds: ['art', 'text', 'code'],
     title: 'Set item',
     description:
       'Adds or changes an item, with its fields as in the file: name, text, icon (picture number), kind (use, equip, key, quest), stack, ' +
@@ -456,6 +478,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ slots: string[] }>({
     name: 'rpg_set_slots',
+    aiKinds: ['code'],
     title: 'Set equipment slots',
     description: 'The equipment slots, for example ["weapon", "armour", "charm"]. Up to 8.',
     inputSchema: { type: 'object', properties: { slots: { type: 'array', maxItems: LIMITS.slots, items: str() } }, required: ['slots'] },
@@ -470,6 +493,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; newId?: string; dialogue?: Record<string, unknown> }>({
     name: 'rpg_set_dialogue',
+    aiKinds: ['text', 'code'],
     title: 'Set dialogue',
     description:
       'Adds or changes a dialogue: who (a character id or any name), face, and lines [{text, id, who, if, do, else, choices: [{text, goto, if, do, else}]}]. ' +
@@ -481,6 +505,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ id: string; newId?: string; quest?: Record<string, unknown> }>({
     name: 'rpg_set_quest',
+    aiKinds: ['text', 'code'],
     title: 'Set quest',
     description:
       'Adds or changes a quest: title and up to 8 stages [{log, goal, done}]. A goal is {talk: kind}, {collect: item, count}, {defeat: kind, count}, ' +
@@ -500,6 +525,7 @@ export const rpgAgentTools: AgentTool[] = [
   ).map(([what, title, description, remove, list]) =>
     defineAgentTool<{ id: string }>({
       name: `rpg_remove_${what}`,
+      aiKinds: removeKinds[what],
       title,
       description: `${description} Problems lists what still names it.`,
       inputSchema: { type: 'object', properties: { id: str() }, required: ['id'] },
@@ -516,6 +542,7 @@ export const rpgAgentTools: AgentTool[] = [
 
   defineAgentTool<{ buttons?: string[]; stepsAfter?: number }>({
     name: 'rpg_play',
+    aiKinds: [],
     title: 'Play',
     description:
       'Plays the open game from the start in the real Chili RPG engine, the one the console uses. It checks the whole game first and says what is wrong. ' +
