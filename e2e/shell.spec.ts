@@ -66,3 +66,13 @@ test('on a phone, one tool fills the screen and the tools are along the bottom',
   await expect(tools.getByRole('button', { name: 'Find' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Your games' })).toBeHidden();
 });
+
+test('the full screen button puts the creator in full screen and back', async ({ page }) => {
+  await page.goto('/index.html?engine=bitsy');
+  const banner = page.getByRole('banner');
+  await banner.getByRole('button', { name: 'Full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await banner.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect(banner.getByRole('button', { name: 'Full screen' })).toBeVisible();
+});

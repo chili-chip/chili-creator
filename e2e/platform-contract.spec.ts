@@ -35,3 +35,10 @@ test('a signed-out platform page leaves the creator signed out', async ({ page }
   await expect(creator.getByRole('banner').getByText('Not signed in')).toBeVisible();
   expect(seen).toEqual([]);
 });
+
+test('inside the platform, the creator can go full screen', async ({ page }) => {
+  await fakeProfileApi(page, 'host-token');
+  const creator = await openInFakePlatform(page, ['host-token']);
+  await creator.getByRole('banner').getByRole('button', { name: 'Full screen' }).click();
+  await expect(creator.getByRole('banner').getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+});

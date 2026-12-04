@@ -14,7 +14,7 @@ description: Every keyboard shortcut in the Chili Creator and in Play.
 | ++ctrl+k++ | Open the command palette |
 | ++ctrl+z++ | Undo |
 | ++ctrl+shift+z++ or ++ctrl+y++ | Redo |
-| ++escape++ | Close the command palette or Help |
+| ++escape++ | Close the command palette or Help, or leave [full screen](../get-started/workspace.md#full-screen) |
 
 ## Room
 
