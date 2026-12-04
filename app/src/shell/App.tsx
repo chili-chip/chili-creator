@@ -1,5 +1,5 @@
 import type { DockviewApi } from 'dockview-react';
-import { AlertTriangle, CircleCheck, Command, UserRound } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Command, Maximize, Minimize, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { problemSummary } from '../bitsy';
 import { Toaster } from 'sonner';
@@ -17,6 +17,7 @@ import { ProjectBar } from './ProjectBar';
 import { Help } from './Help';
 import { Tour, tourDone } from './Tour';
 import { PHONE, useMediaQuery } from './use-media-query';
+import { fullscreenSupported, toggleFullscreen, useFullscreen } from './use-fullscreen';
 import { useRegistry } from './use-registry';
 import { openDefaultTools, openTool, showTool, Workspace } from './Workspace';
 
@@ -80,6 +81,7 @@ function Shell({ creator }: { creator: Creator }) {
   const [phoneTool, setPhoneTool] = useState('projects');
   const isPhone = useRef(phone);
   isPhone.current = phone;
+  const fullscreen = useFullscreen();
 
   /** Opens a tool: in front on a phone, as a docked panel elsewhere. */
   const open = useCallback(
@@ -135,6 +137,16 @@ function Shell({ creator }: { creator: Creator }) {
         category: 'Help',
         run: () => setHelping(true),
       }),
+      ...(fullscreenSupported()
+        ? [
+            creator.commands.register({
+              id: 'view.fullscreen',
+              title: 'Toggle full screen',
+              category: 'View',
+              run: toggleFullscreen,
+            }),
+          ]
+        : []),
     ];
     return () => unregister.forEach((fn) => fn());
   }, [creator]);
@@ -280,6 +292,17 @@ function Shell({ creator }: { creator: Creator }) {
             <Command />
             <span className="hidden sm:inline">Commands</span>
           </Button>
+          {fullscreenSupported() && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+              title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+              onClick={toggleFullscreen}
+            >
+              {fullscreen ? <Minimize /> : <Maximize />}
+            </Button>
+          )}
           <Account />
         </div>
       </header>
