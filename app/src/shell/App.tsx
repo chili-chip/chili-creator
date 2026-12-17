@@ -14,6 +14,7 @@ import { clearLayout } from './layout-storage';
 import { PhoneWorkspace } from './PhoneWorkspace';
 import { applyPreset, layoutPresets } from './presets';
 import { ProjectBar } from './ProjectBar';
+import { Feedback } from './Feedback';
 import { Help } from './Help';
 import { Tour, tourDone } from './Tour';
 import { PHONE, useMediaQuery } from './use-media-query';
@@ -75,6 +76,8 @@ function Shell({ creator }: { creator: Creator }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [touring, setTouring] = useState(() => creator.tour && !tourDone());
   const [helping, setHelping] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const signedIn = useProjects().mode === 'platform';
   const dock = useRef<DockviewApi | null>(null);
   const phone = useMediaQuery(PHONE);
   const [phoneTool, setPhoneTool] = useState('projects');
@@ -134,6 +137,12 @@ function Shell({ creator }: { creator: Creator }) {
         title: 'What each tool does',
         category: 'Help',
         run: () => setHelping(true),
+      }),
+      creator.commands.register({
+        id: 'help.feedback',
+        title: 'Send feedback',
+        category: 'Help',
+        run: () => setFeedbackOpen(true),
       }),
     ];
     return () => unregister.forEach((fn) => fn());
@@ -307,6 +316,9 @@ function Shell({ creator }: { creator: Creator }) {
         <button type="button" className="hover:text-text" onClick={() => setHelping((h) => !h)}>
           {t('Help')}
         </button>
+        <button type="button" className="hover:text-text" onClick={() => setFeedbackOpen((f) => !f)}>
+          {t('Feedback')}
+        </button>
         {creator.i18n.languages().length > 1 && (
           <Select
             aria-label={t('Language')}
@@ -359,6 +371,20 @@ function Shell({ creator }: { creator: Creator }) {
             setTouring(true);
           }}
           onClose={() => setHelping(false)}
+        />
+      )}
+
+      {feedbackOpen && (
+        <Feedback
+          signedIn={signedIn}
+          phone={phone}
+          onSend={(body) =>
+            creator.feedback.send({
+              ...body,
+              context: { engine: creator.activeEditor.get().id, app_version: __APP_VERSION__ },
+            })
+          }
+          onClose={() => setFeedbackOpen(false)}
         />
       )}
 

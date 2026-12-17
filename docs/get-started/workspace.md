@@ -14,7 +14,7 @@ Everything in the creator is a **tool**. **Projects** is the same in every edito
 | Top bar | Top | The game's title (click to rename), **Undo** and **Redo**, the save state, **Commands**, and your account |
 | Tool bar | Left edge | One button per tool. Click one to open it or bring it to the front. |
 | Workspace | Middle | The open tools, as tabs in groups. Drag a tab to move it beside, above or below another group. Drag the line between groups to resize them. |
-| Footer | Bottom | Whether you are in Chili Platform, the number of [problems](../editors/bitsy/tools/problems.md), **Help**, the **Layout** menu, and a reminder of ++ctrl+k++ |
+| Footer | Bottom | Whether you are in Chili Platform, the number of [problems](../editors/bitsy/tools/problems.md), **Help**, [**Feedback**](feedback.md), the **Layout** menu, and a reminder of ++ctrl+k++ |
 
 Your arrangement is remembered in this browser.
 
