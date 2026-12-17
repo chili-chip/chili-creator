@@ -14,6 +14,7 @@ const KINDS: readonly { value: FeedbackKind; label: string }[] = [
 
 const linkClass = 'inline-flex items-center gap-1 text-phosphor underline';
 
+// z-[100]: above dockview's sashes (z-index 99), which otherwise take clicks on the panel.
 /** A form that sends a bug, an idea or anything else to GitHub through the platform (#100). */
 export function Feedback({
   signedIn,
@@ -68,7 +69,7 @@ export function Feedback({
       aria-label="Send feedback"
       aria-modal="false"
       className={cn(
-        'fixed z-50 flex flex-col gap-3 overflow-auto rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
+        'fixed z-[100] flex flex-col gap-3 overflow-auto rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
         phone ? 'inset-x-3 top-14 bottom-20' : 'right-4 bottom-10 max-h-[70vh] w-96',
       )}
     >

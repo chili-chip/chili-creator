@@ -42,7 +42,7 @@ export function Help({
       aria-label="Help"
       aria-modal="false"
       className={cn(
-        'fixed z-50 flex flex-col gap-3 overflow-auto rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
+        'fixed z-[100] flex flex-col gap-3 overflow-auto rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
         phone ? 'inset-x-3 top-14 bottom-20' : 'right-4 bottom-10 max-h-[70vh] w-96',
       )}
     >
