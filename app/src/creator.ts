@@ -5,6 +5,7 @@ import {
   createLocalProjects,
   createPlatformProjects,
   createProfileService,
+  createFeedbackService,
   createTransport,
   type KeyValueStore,
 } from './chili-api';
@@ -91,6 +92,7 @@ export function createCreator({
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
   });
   const profile = createProfileService(transport);
+  const feedback = createFeedbackService(transport);
 
   // Inside the platform its own toasts show messages; alone, ours do.
   function notify(kind: NoticeKind, message: string) {
@@ -152,6 +154,7 @@ export function createCreator({
     bridge,
     transport,
     profile,
+    feedback,
     projects,
     editor,
     notify,

@@ -18,8 +18,12 @@ const licences = (): Plugin => ({
 });
 
 // The creator lives in app/ and builds to dist/. `base: './'` lets the platform serve it under any path.
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+
 export default defineConfig({
   root: 'app',
+  // The creator's version, sent with feedback (#100).
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
   plugins: [react(), tailwindcss(), licences()],
   build: {
