@@ -1,6 +1,6 @@
 ---
 title: The workspace
-description: The tool bar, docked tools, layout presets, the command palette, undo and redo, help and the first-run tour.
+description: The tool bar, docked tools, layout presets, the command palette, full screen, undo and redo, help and the first-run tour.
 ---
 
 # The workspace
@@ -11,7 +11,7 @@ Everything in the creator is a **tool**. **Projects** is the same in every edito
 
 | Part | Where | What it does |
 |---|---|---|
-| Top bar | Top | The game's title (click to rename), **Undo** and **Redo**, the save state, **Commands**, and your account |
+| Top bar | Top | The game's title (click to rename), **Undo** and **Redo**, the save state, **Commands**, **Full screen**, and your account |
 | Tool bar | Left edge | One button per tool. Click one to open it or bring it to the front. |
 | Workspace | Middle | The open tools, as tabs in groups. Drag a tab to move it beside, above or below another group. Drag the line between groups to resize them. |
 | Footer | Bottom | Whether you are in Chili Platform, the number of [problems](../editors/bitsy/tools/problems.md), **Help**, the **Layout** menu, and a reminder of ++ctrl+k++ |
@@ -63,6 +63,21 @@ Press ++ctrl+k++ (++cmd+k++ on a Mac), or choose **Commands** in the top bar. Ty
 ![The command palette open over the workspace, listing Paint, Room and Layout commands with their keys](../assets/screenshots/command-palette.png){ .shot }
 
 All shortcuts are listed in [Keyboard shortcuts](../reference/keyboard-shortcuts.md).
+
+## Full screen
+
+The **Full screen** button in the top bar, right of **Commands**, fills the whole screen with the creator. The browser's tabs, address bar and bookmarks go away, and so does the platform page around the creator. You get more room to draw and to play.
+
+![The top bar: the game title, undo and redo, the save state, Commands, the Full screen button and the account](../assets/screenshots/top-bar.png){ .shot }
+
+| To | Do |
+|---|---|
+| Go full screen | Click **Full screen** (the four corners), or choose **View: Toggle full screen** in the [command palette](#the-command-palette) |
+| Leave full screen | Click **Exit full screen** in the same place, press ++escape++, or run the command again |
+
+Your games keep saving as usual in full screen.
+
+The button only shows where the browser can go full screen. Desktop browsers, Android and iPad can. iPhone Safari cannot, so iPhones have no button.
 
 ## Undo and redo
 
