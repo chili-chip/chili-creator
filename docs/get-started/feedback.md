@@ -28,7 +28,7 @@ The form then links to your new issue. Follow it there to see replies.
 | Title | Yes | Up to 120 characters |
 | Message | Yes | Up to 5000 characters |
 | Editor | Yes | For example `bitsy`, `beat` or `rpg` |
-| Creator version | Yes | For example `0.18.0` |
+| Creator version | Yes | For example `0.19.0` |
 | Browser | Yes | The browser's user agent |
 | Your name or e-mail | **No** | The issue does not name you |
 | Your game | **No** | Attach a `.bitsy` file on GitHub if it helps |

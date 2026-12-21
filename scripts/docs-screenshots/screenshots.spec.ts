@@ -67,6 +67,7 @@ test('desktop', async ({ page }) => {
   const creator = await open(page, 1280, 800);
   await page.waitForTimeout(500);
   await shot(page, 'workspace');
+  await shot(creator.getByRole('banner'), 'top-bar');
 
   await creator.getByRole('button', { name: 'Commands' }).click();
   await shot(page, 'command-palette');

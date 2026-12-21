@@ -27,6 +27,7 @@ On a screen narrower than 640 pixels, the creator shows **one tool at a time**. 
 
 - **Library, then Room.** Pick a tile in Library, then switch to Room and drag to draw. What you picked stays picked while you switch tools.
 - **Help** is in the footer above the tool bar, like on a computer.
+- **Full screen** in the top bar hides the browser bars and gives the tools more room. Android phones have it; iPhones do not. See [Full screen](workspace.md#full-screen).
 - The command palette needs a keyboard, so on a phone every command is a button in its tool.
 
 ## Next
