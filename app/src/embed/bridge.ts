@@ -8,7 +8,8 @@ export type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 
 export type EmbedMessage =
   | { type: 'chili-toast'; kind: 'success' | 'error' | 'info'; message: string }
-  | { type: 'chili-save-state'; state: SaveState; unsaved: boolean }
+  /** `device`: a game changed in this visit is kept in this browser only, not on an account. */
+  | { type: 'chili-save-state'; state: SaveState; unsaved: boolean; device?: true }
   | { type: 'chili-project'; id: number | string }
   | { type: 'chili-project-new' }
   | { type: 'chili-project-removed' }

@@ -31,7 +31,7 @@ description: Common questions about the Chili Creator, saving, limits, importing
 ## Saving and limits
 
 ??? question "Where are my games saved?"
-    When you are signed in, on your Chili account. The creator saves as you work, and the top bar says **Saving…**, **Saved** or **Not saved**. When you are not signed in, games stay in this browser only.
+    When you are signed in, on your Chili account. The creator saves as you work, and the top bar says **Saving…**, **Saved** or **Not saved**. When you are not signed in, games stay in this browser only until you choose **Save to account**. See [Without an account](../get-started/open-the-creator.md#without-an-account).
 
 ??? question "How many games can I keep?"
     30, released games included. One game can be up to 1.5 MB. See [Projects](../get-started/projects.md#limits).

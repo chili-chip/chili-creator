@@ -1,4 +1,4 @@
-import { Redo2, Undo2 } from 'lucide-react';
+import { CloudUpload, Redo2, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/button';
 import { useCreator, useProjects } from './creator-context';
@@ -8,6 +8,7 @@ export function ProjectBar() {
   const creator = useCreator();
   const state = useProjects();
   const worldTitle = state.open.status === 'ready' ? (creator.projects.engine()?.gameTitle(state.open.doc) ?? '') : '';
+  const [moving, setMoving] = useState(false);
   const [title, setTitle] = useState(worldTitle);
   const openId = state.open.status === 'ready' ? state.open.project.id : null;
 
@@ -17,6 +18,24 @@ export function ProjectBar() {
   if (state.open.status !== 'ready') return null;
   const { save, history } = state;
   const { project } = state.open;
+  // A guest's game: in this browser, on no account.
+  const onDevice = creator.projects.onDevice(project.id);
+
+  async function saveToAccount() {
+    if (state.mode === 'local') {
+      creator.signIn.ask('save');
+      return;
+    }
+    setMoving(true);
+    try {
+      await creator.projects.saveToAccount(project.id);
+      creator.notify('success', 'Saved to your account.');
+    } catch (err) {
+      creator.notify('error', `Could not save to your account: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setMoving(false);
+    }
+  }
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden border-l border-line pl-2 sm:gap-2 sm:pl-3">
@@ -70,7 +89,7 @@ export function ProjectBar() {
         {save.state === 'saved' && (
           <>
             <span className="size-1.5 rounded-full bg-phosphor" aria-hidden />
-            <span className="sr-only sm:not-sr-only">Saved</span>
+            <span className="sr-only sm:not-sr-only">{onDevice ? 'Saved in this browser' : 'Saved'}</span>
           </>
         )}
         {save.state === 'saving' && (
@@ -93,6 +112,20 @@ export function ProjectBar() {
           </>
         )}
       </span>
+      {onDevice && (state.mode === 'platform' || creator.signIn.available) && (
+        <Button
+          size="sm"
+          variant="primary"
+          aria-label="Save to account"
+          title="Save to account"
+          className="shrink-0 px-2 sm:px-3"
+          disabled={moving}
+          onClick={() => void saveToAccount()}
+        >
+          <CloudUpload />
+          <span className="hidden sm:inline">Save to account</span>
+        </Button>
+      )}
     </div>
   );
 }

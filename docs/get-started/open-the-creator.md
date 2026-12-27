@@ -1,23 +1,25 @@
 ---
 title: Open the creator
-description: Make a Chili Platform account, open the creator, start or import a game, and how saving works.
+description: Open the creator with or without an account, start or import a game, and how saving works.
 ---
 
 # Open the creator
 
-The creator runs inside [Chili Platform](https://platform.chilichip.eu). Games you make there save to your account.
+The creator runs inside [Chili Platform](https://platform.chilichip.eu). Try it without an account, or sign in and your games save to your account.
 
 ## 1. Make an account
+
+You can skip this step and [start without an account](#without-an-account).
 
 1. [Create an account](https://platform.chilichip.eu/register) on Chili Platform.
 2. Open the email we send you and verify your address.
 
 !!! note "Why verify?"
-    You can open the creator before you verify, but saving a game, releasing it and listing it all need a verified email address. See [Create an account and verify your email](https://platform.chilichip.eu/help/create-an-account).
+    You can make and play games before you verify, but saving a game to your account, releasing it and listing it all need a verified email address. See [Create an account and verify your email](https://platform.chilichip.eu/help/create-an-account).
 
 ## 2. Open the creator
 
-Sign in and choose **Creator** in the platform menu, or go straight to [platform.chilichip.eu/creator](https://platform.chilichip.eu/creator).
+Choose **Creator** in the platform menu, or go straight to [platform.chilichip.eu/creator](https://platform.chilichip.eu/creator).
 
 The creator opens on **Pick an editor**: one card for each kind of game, with
 how many projects you have in each. Pick one and its editor opens on
@@ -59,9 +61,16 @@ If you try to leave the page while a change has not saved yet, the platform asks
 !!! tip "Keep your own copy of a Bitsy game"
     In the Bitsy editor, use **Download → Download .bitsy** now and then. The `.bitsy` file is plain text, works in the [Bitsy editor](https://make.bitsy.org) too, and you can **Import** it again any time. See [Download](../editors/bitsy/tools/download.md).
 
-### Not signed in
+### Without an account
 
-When the creator cannot reach your account, it says *Not signed in: games are saved in this browser only*. Your games then live in this browser. Sign in on Chili Platform to keep them on your account.
+You can make and play games without signing in. They are saved in this browser only, and the dot says **Saved in this browser**. To keep a game on your account:
+
+1. Choose **Save to account** in the top bar, then **Sign in** or **Create an account**. Your game stays in the browser meanwhile.
+2. If you made a new account, open the link in the verification email.
+3. Back in the creator, your game is open again. Choose **Save to account** once more, and it moves to your account.
+
+!!! warning "A browser is not a safe place for long"
+    Clearing the browser's data deletes these games, and they do not show in another browser or on another device. Safari also deletes a site's stored data after [seven days of browser use without a visit to the site](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). Anyone who uses the same browser can open them.
 
 ## Next
 

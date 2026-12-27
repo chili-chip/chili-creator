@@ -76,13 +76,13 @@ export function createLocalProjects(
     },
     listReleased: async () => [],
     get: read,
-    async create({ title, data, engine }) {
+    async create({ title, data, engine, cover = '' }) {
       const project: Project = {
         id: newId(),
         title,
         ...(engine ? { engine } : {}),
         slug: '',
-        cover: '',
+        cover,
         released: false,
         releaseNumber: null,
         hasUnreleasedChanges: false,
