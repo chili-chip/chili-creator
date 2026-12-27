@@ -70,7 +70,7 @@ You can make and play games without signing in. They are saved in this browser o
 3. Back in the creator, your game is open again. Choose **Save to account** once more, and it moves to your account.
 
 !!! warning "A browser is not a safe place for long"
-    Clearing the browser's data deletes these games, and they do not show in another browser or on another device. Safari also deletes a site's stored data after [seven days of browser use without a visit to the site](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). Anyone who uses the same browser can open them.
+    Clearing the browser's data deletes these games, and they do not show in another browser or on another device. Safari can also delete a site's stored data after [seven days of browser use without a visit to the site](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). Anyone who uses the same browser can open them.
 
 ## Next
 
