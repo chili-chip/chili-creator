@@ -10,7 +10,7 @@ on:
     # The defaults, and drafts once they are ready: PR agents start from a green run.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [dev, main]
+    branches: [main]
     tags: ['v*']
 
 # Jobs only read the repository unless they say otherwise (release, tag).
@@ -38,6 +38,8 @@ jobs:
       # Every installed package must carry a valid npm registry signature
       # (and valid provenance where it has one) (chili-platform #199).
       - run: npm audit signatures
+      # Known advisories, as in chili-platform (chili-platform #199).
+      - run: npm audit --audit-level=high
       - run: npm run typecheck
       # Style, accessibility and likely bugs (.oxlintrc.json) as warnings on the
       # lines. Information only: it never blocks (docs/develop/index.md).

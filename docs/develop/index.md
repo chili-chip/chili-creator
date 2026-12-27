@@ -11,7 +11,7 @@ The creator is React, TypeScript, Vite, [Dockview](https://dockview.dev) and Tai
 
 ## Set up
 
-You need Node 26 (the current LTS) and npm 12, as CI uses: `npm install --global npm@12` (CI takes the exact version from `ci/npm/package-lock.json`, which Dependabot keeps current). npm 12 runs no install script of a dependency unless `allowScripts` in `package.json` allows it.
+You need Node 26 (the current LTS) and npm 12, as CI uses: `npm install --global npm@12` (CI takes the exact version from `ci/npm/package-lock.json`, which Dependabot keeps current). npm 12 runs no install script of a dependency unless `allowScripts` in `package.json` allows it. `.npmrc` sets `min-release-age=7`: `npm install` skips versions published less than 7 days ago, as Dependabot does, and `npm ci` is not affected. For an urgent security fix run `npm install <package> --min-release-age=0`.
 
 ```bash
 npm ci
@@ -30,7 +30,7 @@ npm run dev           # creator at http://localhost:4301/
 | `npm run build` | The creator into `dist/` |
 | `npm run docs:screenshots` | The screenshots on these docs, see [Writing these docs](docs.md) |
 
-CI runs typecheck, the unit tests, the build and the end-to-end tests on every pull request. It also shows oxlint's warnings on the files the pull request changes; they are hints and never block. The rules are in `.oxlintrc.json`. GitHub's CodeQL looks for security holes. Write the tests first: the rules are in [AGENTS.md](https://github.com/chili-chip/chili-creator/blob/main/AGENTS.md).
+CI runs `npm audit`, typecheck, the unit tests, the build and the end-to-end tests on every pull request. It also shows oxlint's warnings on the files the pull request changes; they are hints and never block. The rules are in `.oxlintrc.json`. GitHub's CodeQL looks for security holes. Write the tests first: the rules are in [AGENTS.md](https://github.com/chili-chip/chili-creator/blob/main/AGENTS.md).
 
 ## Repository layout
 
