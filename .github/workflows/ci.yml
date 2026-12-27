@@ -8,7 +8,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [dev, main]
+    branches: [main]
     tags: ['v*']
 
 # Jobs only read the repository unless they say otherwise (release, tag).
