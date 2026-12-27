@@ -34,6 +34,8 @@ jobs:
       # Every installed package must carry a valid npm registry signature
       # (and valid provenance where it has one) (chili-platform #199).
       - run: npm audit signatures
+      # Known advisories, as in chili-platform (chili-platform #199).
+      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
