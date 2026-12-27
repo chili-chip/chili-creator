@@ -20,7 +20,11 @@ const game = (title: string) => `${title}\n\n# BITSY VERSION 8.12\n\n! ROOM_FORM
 
 let platform: FakePlatform;
 
-function setup({ signedIn = true, records = createMemoryStore() }: { signedIn?: boolean; records?: KeyValueStore } = {}) {
+function setup({
+  signedIn = true,
+  records = createMemoryStore(),
+  device = createMemoryStore(),
+}: { signedIn?: boolean; records?: KeyValueStore; device?: KeyValueStore } = {}) {
   const transport = createTransport({
     baseUrl: 'https://api.test/api',
     tokens: { getToken: async () => (signedIn ? 'good-token' : null) },
@@ -32,7 +36,7 @@ function setup({ signedIn = true, records = createMemoryStore() }: { signedIn?: 
     engines: createEngineRegistry([bitsyEngine]),
     profile: createProfileService(transport),
     platform: createPlatformProjects(transport),
-    local: createLocalProjects(createMemoryStore()),
+    local: createLocalProjects(device),
     records,
     post: (message) => posted.push(message),
     notify: (kind, message) => notices.push({ kind, message }),
@@ -558,5 +562,168 @@ describe('createProjectStore: the chosen engine (#59)', () => {
       await store.remove(String(saved.id));
       expect(store.agentAiOf(String(saved.id))).toEqual([]);
     });
+  });
+});
+
+describe('guest games after sign-in (chili-platform-frontend#136)', () => {
+  const PNG = 'data:image/png;base64,AAAA';
+
+  /** A guest makes a game in this browser, then the page loads again. */
+  async function guestMakes(title: string) {
+    const records = createMemoryStore();
+    const device = createMemoryStore();
+    const guest = setup({ signedIn: false, records, device });
+    await guest.store.start();
+    await guest.store.create(title, game(title));
+    await guest.store.flush();
+    const { open } = guest.store.getState();
+    if (open.status !== 'ready') throw new Error('no game is open');
+    return { records, device, guest, id: open.project.id };
+  }
+
+  const openId = (store: ReturnType<typeof setup>['store']) => {
+    const { open } = store.getState();
+    return open.status === 'ready' ? open.project.id : null;
+  };
+
+  it('opens the guest game again and lists it apart from the account', async () => {
+    platform.addGame({ title: 'on the account' });
+    const { records, device, id } = await guestMakes('guest');
+    const { store, posted } = setup({ records, device });
+    await store.start();
+    expect(openId(store)).toBe(id);
+    expect(store.getState().list.device.map((p) => p.title)).toEqual(['guest']);
+    expect(store.getState().list.projects.map((p) => p.title)).toEqual(['on the account']);
+    expect(store.gamesUsed()).toBe(1);
+    expect(posted.some((m) => m.type === 'chili-project')).toBe(false);
+    // Nothing goes to the account until the person says so.
+    expect(platform.games).toHaveLength(1);
+  });
+
+  it('opens the project the platform asked for instead of the guest game', async () => {
+    const asked = platform.addGame({ title: 'asked', data: game('asked') });
+    const { records, device } = await guestMakes('guest');
+    const { store } = setup({ records, device });
+    await store.start(String(asked.id));
+    expect(openId(store)).toBe(String(asked.id));
+    expect(store.getState().list.device).toHaveLength(1);
+  });
+
+  it('does not open the guest game again once it was closed', async () => {
+    const { records, device } = await guestMakes('guest');
+    const first = setup({ records, device });
+    await first.store.start();
+    await first.store.close();
+    const second = setup({ records, device });
+    await second.store.start();
+    expect(openId(second.store)).toBeNull();
+    expect(second.store.getState().list.device).toHaveLength(1);
+  });
+
+  it('forgets a guest game that is gone', async () => {
+    const { records, device, guest, id } = await guestMakes('guest');
+    await guest.store.remove(id);
+    const { store } = setup({ records, device });
+    await store.start();
+    expect(store.getState().open).toEqual({ status: 'none' });
+  });
+
+  it('keeps edits to a guest game on the device while signed in', async () => {
+    const { records, device, id } = await guestMakes('guest');
+    const { store } = setup({ records, device });
+    await store.start();
+    store.setTitle('renamed');
+    await store.flush();
+    expect(store.getState().list.device.map((p) => p.title)).toEqual(['renamed']);
+    expect(store.getState().list.projects).toEqual([]);
+    expect(openId(store)).toBe(id);
+    expect(platform.games).toHaveLength(0);
+  });
+
+  it('saves the open guest game to the account, with its cover, undo steps and AI record', async () => {
+    const { records, device, id } = await guestMakes('guest');
+    const { store, posted } = setup({ records, device });
+    await store.start();
+    await store.setCover(PNG);
+    await store.recordAgentAi(['art']);
+    store.setTitle('renamed');
+    await store.saveToAccount(id);
+    expect(platform.games).toHaveLength(1);
+    const saved = platform.games[0]!;
+    expect(saved).toMatchObject({ title: 'renamed', data: game('renamed'), engine: 'bitsy' });
+    expect(saved.cover).not.toBe('');
+    expect(openId(store)).toBe(String(saved.id));
+    expect(posted).toContainEqual({ type: 'chili-project', id: String(saved.id) });
+    expect(store.getState().list.device).toEqual([]);
+    expect(store.getState().list.projects.map((p) => p.title)).toEqual(['renamed']);
+    expect(store.agentAiOf(String(saved.id))).toEqual(['art']);
+    expect(store.agentAiOf(id)).toEqual([]);
+    store.undo();
+    await store.flush();
+    expect(platform.games[0]!.title).toBe('guest');
+  });
+
+  it('keeps an edit made while the game is on its way to the account', async () => {
+    const { records, device, id } = await guestMakes('guest');
+    const { store } = setup({ records, device });
+    await store.start();
+    const moving = store.saveToAccount(id);
+    await vi.waitFor(() => expect(platform.requests.some((r) => r.method === 'POST')).toBe(true));
+    store.setTitle('late');
+    await moving;
+    await store.flush();
+    expect(platform.games.map((g) => g.title)).toEqual(['late']);
+    expect(store.getState().save.state).toBe('saved');
+    expect(store.getState().list.device).toEqual([]);
+  });
+
+  it('saves a guest game that is not open, and leaves the open one alone', async () => {
+    const { records, device, guest, id } = await guestMakes('first');
+    await guest.store.create('second', game('second'));
+    const second = openId(guest.store);
+    const { store } = setup({ records, device });
+    await store.start();
+    expect(openId(store)).toBe(second);
+    await store.saveToAccount(id);
+    expect(openId(store)).toBe(second);
+    expect(platform.games.map((g) => g.title)).toEqual(['first']);
+    expect(store.getState().list.device.map((p) => p.title)).toEqual(['second']);
+  });
+
+  it('keeps the game on the device when the account does not take it', async () => {
+    const { records, device, id } = await guestMakes('guest');
+    platform.setEmailVerified(false);
+    const { store } = setup({ records, device });
+    await store.start();
+    await expect(store.saveToAccount(id)).rejects.toMatchObject({ kind: 'email-not-verified' });
+    expect(openId(store)).toBe(id);
+    expect(store.getState().list.device).toHaveLength(1);
+    platform.setEmailVerified(true);
+    await store.saveToAccount(id);
+    expect(platform.games).toHaveLength(1);
+  });
+
+  it('asks to save a guest game to the account before it is released', async () => {
+    const { records, device, id } = await guestMakes('guest');
+    const { store } = setup({ records, device });
+    await store.start();
+    await expect(store.release(id, [])).rejects.toThrow(/Save this game to your account/);
+  });
+
+  it('tells the page while edited games are only in this browser', async () => {
+    const { records, device, guest, id } = await guestMakes('guest');
+    const states = (posted: EmbedMessage[]) => posted.filter((m) => m.type === 'chili-save-state');
+    expect(states(guest.posted).some((m) => 'device' in m)).toBe(false);
+    guest.store.setTitle('edited');
+    await guest.store.flush();
+    expect(states(guest.posted).at(-1)).toEqual({ type: 'chili-save-state', state: 'saved', unsaved: false, device: true });
+
+    const { store, posted } = setup({ records, device });
+    await store.start();
+    store.setTitle('again');
+    await store.flush();
+    expect(states(posted).at(-1)).toMatchObject({ device: true });
+    await store.saveToAccount(id);
+    expect(states(posted).at(-1)).toEqual({ type: 'chili-save-state', state: 'saved', unsaved: false });
   });
 });
