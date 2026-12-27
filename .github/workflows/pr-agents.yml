@@ -95,18 +95,17 @@ jobs:
       - run: npm ci --prefix ci/pr-agents --ignore-scripts --no-audit --no-fund
       - run: npm audit signatures
         working-directory: ci/pr-agents
-      # The pull request's files, as data for the agent to read: never installed or run.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.gate.outputs.sha }}
-          path: pr
-          persist-credentials: false
-      # Outside the workspace, without git data and links that point elsewhere.
-      - run: |
-          mkdir "$WORK"
-          mv pr "$WORK/pr"
-          rm -rf "$WORK/pr/.git"
+      # The pull request's files at the one commit the gate chose, as data for the
+      # agent to read: never installed or run. They go straight outside the
+      # workspace, without git data and without links that point elsewhere.
+      - shell: bash
+        run: |
+          mkdir -p "$WORK/pr"
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$HEAD_SHA" | tar -xz --strip-components=1 -C "$WORK/pr"
           find "$WORK/pr" -type l -delete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
       - run: node ci/pr-agents/prompt.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -30,9 +30,10 @@ test('each secret is in the one place that needs it', () => {
   assert.match(jobs.comment, /name: pr-agents-comment\n/);
 });
 
-test('files of a pull request are only checked out for the reviewer, and never kept as git data', () => {
-  for (const [name, job] of Object.entries(jobs)) assert.equal(/\bref:/.test(job), name === 'review', name);
-  assert.match(jobs.review, /rm -rf "\$WORK\/pr\/\.git"/);
+test('files of a pull request never enter the workspace, and only the reviewer gets them', () => {
+  assert.doesNotMatch(text, /\bref:/);
+  for (const [name, job] of Object.entries(jobs)) assert.equal(job.includes('/tarball/'), name === 'review', name);
+  assert.match(jobs.review, /tar [^\n]*-C "\$WORK\/pr"/);
   assert.equal(text.match(/actions\/checkout@/g).length, text.match(/persist-credentials: false/g).length);
 });
 
