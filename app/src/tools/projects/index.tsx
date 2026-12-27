@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FolderOpen, Gamepad2, LayoutGrid, Plus, Rocket, Trash2, Upload } from 'lucide-react';
+import { CloudUpload, Copy, ExternalLink, FolderOpen, Gamepad2, LayoutGrid, Plus, Rocket, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { AI_USE_HELP_URL, AI_USE_KINDS, aiUseLabel, type AiUseKind, MAX_GAMES, type ProjectSummary } from '../../chili-api';
 import { agentAiWords, withKinds } from '../../project/agent-ai';
@@ -99,11 +99,15 @@ interface RowProps {
   onRelease?(aiUse?: AiUseKind[]): Promise<void>;
   /** Releases a released game's unpublished changes as its next release. */
   onPublish?(aiUse?: AiUseKind[]): Promise<void>;
+  /** A guest is asked to sign in instead of releasing. */
+  onReleaseSignIn?(): void;
+  /** Moves a game that is only in this browser to the account; asks a guest to sign in. */
+  onSaveToAccount?(): Promise<void>;
   /** Opens the released game's page on the platform. */
   onGamePage?(): void;
 }
 
-function ProjectRow({ project, open, agentAi = [], onOpen, onDuplicate, onDelete, onRelease, onPublish, onGamePage }: RowProps) {
+function ProjectRow({ project, open, agentAi = [], onOpen, onDuplicate, onDelete, onRelease, onReleaseSignIn, onPublish, onSaveToAccount, onGamePage }: RowProps) {
   const [confirming, setConfirming] = useState<'delete' | 'release' | 'publish' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -146,11 +150,24 @@ function ProjectRow({ project, open, agentAi = [], onOpen, onDuplicate, onDelete
             <FolderOpen />
             <span className="hidden sm:inline">Open</span>
           </Button>
-          {onRelease && (
+          {onSaveToAccount && (
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setConfirming('release')}
+              disabled={busy}
+              onClick={() => void run(onSaveToAccount)}
+              aria-label={`Save ${project.title} to your account`}
+              title="Save to account"
+            >
+              <CloudUpload />
+              <span className="hidden sm:inline">Save to account</span>
+            </Button>
+          )}
+          {(onRelease || onReleaseSignIn) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => (onReleaseSignIn ? onReleaseSignIn() : setConfirming('release'))}
               aria-label={`Release ${project.title}`}
               title="Release"
             >
@@ -270,6 +287,8 @@ function Projects() {
   const engine = creator.engines.get(state.engine ?? undefined) ?? creator.engines.default();
   const mine = (list: ProjectSummary[]) => list.filter((p) => (p.engine ?? creator.engines.default().id) === engine.id);
   const projects = mine(state.list.projects);
+  const device = mine(state.list.device);
+  const guest = state.mode === 'local' && creator.signIn.available;
   const released = mine(state.list.released);
   const [error, setError] = useState('');
   const openId = state.open.status === 'ready' ? state.open.project.id : null;
@@ -401,10 +420,33 @@ function Projects() {
                 onDuplicate={atLimit ? undefined : () => void act(() => creator.projects.duplicate(project.id))}
                 onDelete={() => creator.projects.remove(project.id)}
                 onRelease={state.mode === 'platform' ? (aiUse) => creator.projects.release(project.id, aiUse) : undefined}
+                onReleaseSignIn={guest ? () => creator.signIn.ask('release') : undefined}
+                onSaveToAccount={guest ? async () => creator.signIn.ask('save') : undefined}
               />
             ))}
           </ul>
         </section>
+
+        {device.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-xs font-semibold tracking-widest text-muted uppercase">On this device</h2>
+            <p className="text-sm text-muted">
+              Made without signing in, and kept in this browser only. Save a game to your account to open it anywhere and to release it.
+            </p>
+            <ul aria-label="On this device" className="space-y-2">
+              {device.map((project) => (
+                <ProjectRow
+                  key={project.id}
+                  project={project}
+                  open={project.id === openId}
+                  onOpen={() => void creator.projects.open(project.id)}
+                  onDelete={() => creator.projects.remove(project.id)}
+                  onSaveToAccount={() => creator.projects.saveToAccount(project.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
 
         {released.length > 0 && (
           <section className="space-y-3">

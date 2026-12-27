@@ -100,6 +100,16 @@ export function createCreator({
     else toast(message);
   }
 
+  // Only the platform page around the creator has a sign-in to go to.
+  const signIn = createSignIn(bridge.embedded, async (path) => {
+    try {
+      await projects.flush();
+    } catch {
+      return; // The store said so, and leaving now would lose the change.
+    }
+    bridge.post({ type: 'chili-navigate', to: path });
+  });
+
   // Signed-out games and the record of what AI agents changed (#76) stay on this device.
   const deviceStore = localStore ?? createIndexedDbStore();
   const projects = createProjectStore({
@@ -160,6 +170,7 @@ export function createCreator({
     sound,
     tour,
     initialProject,
+    signIn,
     tools,
     commands,
     agentTools,
@@ -169,6 +180,35 @@ export function createCreator({
 }
 
 export type Creator = ReturnType<typeof createCreator>;
+
+/** Why a guest is asked to sign in. */
+export type SignInReason = 'save' | 'release';
+
+/** The sign-in question for guests, for any tool to ask and the shell to show. */
+function createSignIn(available: boolean, leave: (path: string) => Promise<void>) {
+  let current: SignInReason | null = null;
+  const listeners = new Set<() => void>();
+  function set(next: SignInReason | null) {
+    current = next;
+    listeners.forEach((listener) => listener());
+  }
+  return {
+    /** False when the creator runs alone: there is no sign-in page around it. */
+    available,
+    reason: () => current,
+    ask: (reason: SignInReason) => set(reason),
+    dismiss: () => set(null),
+    /** Opens the platform's sign-in or sign-up page, which comes back to the creator. */
+    async go(page: 'login' | 'register') {
+      set(null);
+      await leave(`/${page}?next=${encodeURIComponent('/creator/new')}`);
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
 
 /** The editor whose tools are showing, for the shell to follow. */
 function createActiveEditor() {

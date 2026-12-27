@@ -251,6 +251,7 @@ export function createFakePlatform({
           data: String(body.data),
           ...(typeof body.engine === 'string' ? { engine: body.engine } : {}),
         });
+        if (body.cover) game.cover = `${origin}/media/games/covers/${game.id}/cover.png`;
         return json(201, view(game, viewer));
       }
     }

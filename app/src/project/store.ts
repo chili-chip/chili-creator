@@ -33,6 +33,8 @@ export interface ProjectsState {
     status: 'idle' | 'loading' | 'ready' | 'error';
     projects: ProjectSummary[];
     released: ProjectSummary[];
+    /** Signed in: games made as a guest, still only on this device. Signed out they are `projects`. */
+    device: ProjectSummary[];
     error?: string;
   };
   open: OpenState;
@@ -62,6 +64,9 @@ export interface ProjectStoreOptions {
   notify(kind: NoticeKind, message: string): void;
 }
 
+/** Where the id of the last open game that is only on this device is kept, to open it again after sign-in. */
+export const DEVICE_GAME_KEY = 'device-game';
+
 export const NEW_GAME_TITLE = 'Untitled game';
 
 /** Undo steps kept per open game. */
@@ -79,7 +84,7 @@ function isLocal(id: string): boolean {
 export function createProjectStore({ engines, profile, platform, local, records, post, notify }: ProjectStoreOptions) {
   let state: ProjectsState = {
     mode: 'unknown',
-    list: { status: 'idle', projects: [], released: [] },
+    list: { status: 'idle', projects: [], released: [], device: [] },
     open: { status: 'none' },
     engine: null,
     save: { state: 'saved', unsaved: false },
@@ -93,6 +98,10 @@ export function createProjectStore({ engines, profile, platform, local, records,
   let past: unknown[] = [];
   let future: unknown[] = [];
   let lastGroup: string | undefined;
+  // Games changed in this visit that no account has.
+  const deviceEdits = new Set<string>();
+  // Games on their way from this device to the account.
+  const moving = new Map<string, Promise<void>>();
 
   function set(patch: Partial<ProjectsState>) {
     state = { ...state, ...patch };
@@ -109,10 +118,15 @@ export function createProjectStore({ engines, profile, platform, local, records,
     return state.open.status === 'ready' ? engines.get(state.open.engine)! : null;
   }
 
+  /** The title a game is listed under: the first line of its own title. */
+  function savedTitle(engine: EngineModule, doc: unknown): string {
+    return engine.gameTitle(doc).split('\n')[0]!.trim() || 'untitled';
+  }
+
   async function saveOpen(data: string) {
     const project = openProject();
     if (!project || state.open.status !== 'ready') return;
-    const title = openEngine()!.gameTitle(state.open.doc).split('\n')[0]!.trim() || 'untitled';
+    const title = savedTitle(openEngine()!, state.open.doc);
     const saved = await repo(project.id).update(project.id, { title, data });
     if (openProject()?.id === saved.id && state.open.status === 'ready') {
       set({ open: { ...state.open, project: { ...saved, data } } });
@@ -124,6 +138,9 @@ export function createProjectStore({ engines, profile, platform, local, records,
   /** The lists with `summary` moved to the top of the one it belongs to: projects or released games. */
   function listed(summary: ProjectSummary): ProjectsState['list'] {
     const others = (list: ProjectSummary[]) => list.filter((p) => p.id !== summary.id);
+    if (state.mode === 'platform' && isLocal(summary.id)) {
+      return { ...state.list, device: [summary, ...others(state.list.device)] };
+    }
     return {
       ...state.list,
       projects: summary.released ? others(state.list.projects) : [summary, ...others(state.list.projects)],
@@ -140,19 +157,43 @@ export function createProjectStore({ engines, profile, platform, local, records,
         notify('error', `Could not save your game: ${messageOf(status.error)}`);
       }
       set({ save: status });
-      post({ type: 'chili-save-state', state: status.state, unsaved: status.unsaved });
+      reportSave();
     },
   });
+
+  function reportSave() {
+    const { state: saveState, unsaved } = autosave.status();
+    post({ type: 'chili-save-state', state: saveState, unsaved, ...(deviceEdits.size ? { device: true as const } : {}) });
+  }
+
+  /** Every change to the open game goes through here to be saved. */
+  function changed(data: string) {
+    const id = openProject()?.id;
+    if (id && isLocal(id)) deviceEdits.add(id);
+    autosave.edit(data);
+  }
+
+  /** Remembers which game to open again after sign-in; null forgets it. */
+  async function rememberDeviceGame(id: string | null) {
+    try {
+      if (id) await records?.set(DEVICE_GAME_KEY, id);
+      else await records?.delete(DEVICE_GAME_KEY);
+    } catch (err) {
+      console.warn('Could not remember the open game:', err);
+    }
+  }
 
   async function refresh() {
     set({ list: { ...state.list, status: 'loading' } });
     try {
       const repository = repo();
-      const [projects, released] = await Promise.all([
+      const [projects, released, device] = await Promise.all([
         repository.listProjects(),
         state.username ? repository.listReleased(state.username) : Promise.resolve([]),
+        // A browser that keeps nothing has no guest games; the account's still show.
+        state.mode === 'platform' ? local.listProjects().catch(() => []) : Promise.resolve([]),
       ]);
-      set({ list: { status: 'ready', projects, released } });
+      set({ list: { status: 'ready', projects, released, device } });
     } catch (err) {
       set({ list: { ...state.list, status: 'error', error: messageOf(err) } });
     }
@@ -184,7 +225,7 @@ export function createProjectStore({ engines, profile, platform, local, records,
     if (state.open.status !== 'ready') return;
     lastGroup = undefined;
     set({ open: { ...state.open, doc }, history: historyState() });
-    autosave.edit(openEngine()!.format.serialize(doc));
+    changed(openEngine()!.format.serialize(doc));
   }
 
   function show(project: Project) {
@@ -193,7 +234,51 @@ export function createProjectStore({ engines, profile, platform, local, records,
     autosave.reset();
     forget();
     set({ open: { status: 'ready', project, engine: engine.id, doc, issues }, engine: engine.id, history: historyState() });
+    void rememberDeviceGame(isLocal(project.id) ? project.id : null);
     if (!isLocal(project.id)) post({ type: 'chili-project', id: project.id });
+  }
+
+  /** The guest game that was open last, if it is still on this device. */
+  async function lastDeviceGame(): Promise<string | undefined> {
+    try {
+      const id = await records?.get<string>(DEVICE_GAME_KEY);
+      return state.list.device.find((p) => p.id === id)?.id;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function moveToAccount(id: string) {
+    await settle();
+    const { open } = state;
+    const game =
+      open.status === 'ready' && open.project.id === id
+        ? { ...open.project, title: savedTitle(openEngine()!, open.doc), data: openEngine()!.format.serialize(open.doc) }
+        : await local.get(id);
+    const created = await platform.create({
+      title: game.title,
+      data: game.data,
+      ...(game.engine ? { engine: game.engine } : {}),
+      ...(game.cover ? { cover: game.cover } : {}),
+    });
+    const recorded = state.agentAi[id];
+    if (recorded) {
+      await keepAgentAi(created.id, recorded);
+      await keepAgentAi(id, []);
+    }
+    // Edits made meanwhile reach the device first, so no save to it is on its way when it goes.
+    while (autosave.hasUnsavedWork() && (await settle()));
+    if (state.open.status === 'ready' && state.open.project.id === id) {
+      const data = openEngine()!.format.serialize(state.open.doc);
+      set({ open: { ...state.open, project: created } });
+      void rememberDeviceGame(null);
+      post({ type: 'chili-project', id: created.id });
+      if (data !== game.data) changed(data);
+    }
+    deviceEdits.delete(id);
+    reportSave();
+    await local.remove(id);
+    await refresh();
   }
 
   async function loadAgentAi() {
@@ -242,7 +327,8 @@ export function createProjectStore({ engines, profile, platform, local, records,
       set({ mode: 'local' });
     }
     await refresh();
-    if (initialId) await store.open(initialId);
+    const first = initialId ?? (state.mode === 'platform' ? await lastDeviceGame() : undefined);
+    if (first) await store.open(first);
   }
 
   const store = {
@@ -278,6 +364,7 @@ export function createProjectStore({ engines, profile, platform, local, records,
       if (!(await settle())) return;
       forget();
       set({ open: { status: 'none' }, history: historyState() });
+      void rememberDeviceGame(null);
       post({ type: 'chili-project-new' });
     },
 
@@ -291,9 +378,12 @@ export function createProjectStore({ engines, profile, platform, local, records,
       set({ engine: id });
     },
 
-    /** Projects (not released games) of one engine. Games with no engine are the default engine's. */
+    /** True for a game kept in this browser only, not on an account. */
+    onDevice: (id: string): boolean => isLocal(id),
+
+    /** Projects (not released games) of one engine, guest games on this device too. Games with no engine are the default engine's. */
     projectsOf(engineId: string): ProjectSummary[] {
-      return state.list.projects.filter((p) => (p.engine ?? engines.default().id) === engineId);
+      return [...state.list.projects, ...state.list.device].filter((p) => (p.engine ?? engines.default().id) === engineId);
     },
 
     /** Starts a new game of an engine (the chosen one if not given), or from imported data, and opens it. */
@@ -303,6 +393,18 @@ export function createProjectStore({ engines, profile, platform, local, records,
       const project = await repo().create({ title, data: data ?? engine.newGame(title), engine: engine.id });
       await refresh();
       show(project);
+    },
+
+    /**
+     * Moves a game made as a guest from this device to the account. The open game stays open, with its undo steps.
+     * When the account does not take it (email not verified, 30 games), it stays on the device and this throws.
+     */
+    saveToAccount(id: string): Promise<void> {
+      const running = moving.get(id);
+      if (running) return running;
+      const move = moveToAccount(id).finally(() => moving.delete(id));
+      moving.set(id, move);
+      return move;
     },
 
     async duplicate(id: string) {
@@ -315,13 +417,16 @@ export function createProjectStore({ engines, profile, platform, local, records,
 
     async remove(id: string) {
       await repo(id).remove(id);
+      deviceEdits.delete(id);
       if (openProject()?.id === id) {
         autosave.reset();
         forget();
         set({ open: { status: 'none' }, history: historyState() });
+        void rememberDeviceGame(null);
         post({ type: 'chili-project-new' });
       }
-      set({ list: { ...state.list, projects: state.list.projects.filter((p) => p.id !== id) } });
+      const others = (list: ProjectSummary[]) => list.filter((p) => p.id !== id);
+      set({ list: { ...state.list, projects: others(state.list.projects), device: others(state.list.device) } });
       if (state.agentAi[id]) await keepAgentAi(id, []);
     },
 
@@ -330,6 +435,7 @@ export function createProjectStore({ engines, profile, platform, local, records,
      * `aiUse` is the answer to "Did you use generative AI?" (chili-platform#179); the platform needs one before release.
      */
     async release(id: string, aiUse?: AiUseKind[]) {
+      if (state.mode === 'platform' && isLocal(id)) throw new Error('Save this game to your account before you release it.');
       checkAgentAi(id, aiUse);
       if (openProject()?.id === id) await autosave.flush();
       const released = await repo(id).release(id, aiUse);
@@ -382,7 +488,7 @@ export function createProjectStore({ engines, profile, platform, local, records,
       }
       const withCover = (list: ProjectSummary[]) =>
         list.map((p) => (p.id === saved.id ? { ...p, cover: saved.cover } : p));
-      set({ list: { ...state.list, projects: withCover(state.list.projects), released: withCover(state.list.released) } });
+      set({ list: { ...state.list, projects: withCover(state.list.projects), released: withCover(state.list.released), device: withCover(state.list.device) } });
     },
 
     /** Changes the open document on a copy, keeps the old one for undo, and autosaves. */
@@ -398,7 +504,7 @@ export function createProjectStore({ engines, profile, platform, local, records,
       future = [];
       lastGroup = group;
       set({ open: { ...state.open, doc }, history: historyState() });
-      autosave.edit(openEngine()!.format.serialize(doc));
+      changed(openEngine()!.format.serialize(doc));
     },
 
     /** Ends the current group, so the next edit is its own undo step. */

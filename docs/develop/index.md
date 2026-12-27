@@ -25,10 +25,11 @@ npm run dev           # creator at http://localhost:4301/
 | `npm run test:coverage` | The same, with line coverage in `coverage/` |
 | `npm run test:e2e` | Playwright against the production build, on desktop and phone sizes |
 | `npm run typecheck` | TypeScript, no output |
+| `npm run lint` | [oxlint](https://oxc.rs/docs/guide/usage/linter.html): style, accessibility and likely bugs, as warnings |
 | `npm run build` | The creator into `dist/` |
 | `npm run docs:screenshots` | The screenshots on these docs, see [Writing these docs](docs.md) |
 
-CI runs `npm audit`, typecheck, the unit tests, the build and the end-to-end tests on every pull request. Write the tests first: the rules are in [AGENTS.md](https://github.com/chili-chip/chili-creator/blob/main/AGENTS.md).
+CI runs `npm audit`, typecheck, the unit tests, the build and the end-to-end tests on every pull request. It also shows oxlint's warnings on the files the pull request changes; they are hints and never block. The rules are in `.oxlintrc.json`. GitHub's CodeQL looks for security holes. Write the tests first: the rules are in [AGENTS.md](https://github.com/chili-chip/chili-creator/blob/main/AGENTS.md).
 
 ## Repository layout
 
