@@ -6,7 +6,8 @@
 // 409 when a bought game is deleted, and numbered releases: after a release,
 // edits stay in the owner's working copy until the next release (#38).
 // Releasing needs the AI answer (chili-platform#179): `ai_use` in the release
-// body or an earlier PATCH, else 400 on ai_use.
+// body or an earlier PATCH, else 400 on ai_use. Feedback (chili-platform#241)
+// answers a GitHub issue number.
 
 export interface FakeGame {
   /** Set by platforms with engines (chili-platform#170). */
@@ -83,7 +84,9 @@ export function createFakePlatform({
   const requests: { method: string; path: string; body: unknown }[] = [];
   let nextId = 1;
   let clock = Date.parse('2026-10-19T10:00:00Z');
-  const state = { emailVerified, failNext: 0 };
+  const state = { emailVerified, failNext: 0, feedbackEnabled: true };
+  // What the creator's feedback form sent (chili-platform#241); each one is issue n + 1.
+  const feedback: Record<string, unknown>[] = [];
 
   function stamp(): string {
     clock += 1000;
@@ -224,6 +227,23 @@ export function createFakePlatform({
       return viewer ? json(200, { username, display_name: 'Kacper' }) : json(401, { detail: 'Not signed in.' });
     }
 
+    // chili-platform src/app/feedback.py: 5 an hour, title 120 and message 5000 characters.
+    if (path === '/feedback/' && method === 'POST') {
+      if (!state.feedbackEnabled) return json(503, { detail: 'Feedback is not set up.' });
+      if (feedback.length >= 5) return json(429, { detail: 'Request was throttled.' });
+      const errors: Record<string, string[]> = {};
+      if (!['bug', 'idea', 'other'].includes(String(body.kind))) errors.kind = ['Not a valid choice.'];
+      for (const [field, max] of [['title', 120], ['message', 5000]] as const) {
+        const value = typeof body[field] === 'string' ? (body[field] as string).trim() : '';
+        if (!value) errors[field] = ['This field may not be blank.'];
+        else if (value.length > max) errors[field] = [`Ensure this field has no more than ${max} characters.`];
+      }
+      if (Object.keys(errors).length) return json(400, errors);
+      feedback.push(body);
+      const number = feedback.length;
+      return json(201, { number, url: `https://github.com/chili-chip/chili-creator/issues/${number}` });
+    }
+
     if (path === '/games/') {
       if (method === 'GET') {
         const projects = ['0', 'false', 'no'].includes((url.searchParams.get('released') ?? 'true').toLowerCase());
@@ -310,6 +330,10 @@ export function createFakePlatform({
     /** Someone bought this game, so deleting it fails with 409. */
     markBought: (id: number) => bought.add(id),
     setEmailVerified: (value: boolean) => (state.emailVerified = value),
+    /** Feedback the creator sent, in order. */
+    feedback,
+    /** false: the platform has no GitHub token, so feedback answers 503. */
+    setFeedbackEnabled: (value: boolean) => (state.feedbackEnabled = value),
     /** The next n requests fail with a 500. */
     failNext: (n = 1) => (state.failNext = n),
     handle,

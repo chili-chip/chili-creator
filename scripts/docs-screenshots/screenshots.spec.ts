@@ -77,6 +77,17 @@ test('desktop', async ({ page }) => {
   await shot(page, 'help');
   await page.keyboard.press('Escape');
 
+  await creator.getByRole('button', { name: 'Feedback', exact: true }).click();
+  const feedback = creator.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByRole('radio', { name: 'Idea' }).click();
+  await feedback.getByLabel('Title').fill('A grid in Paint');
+  await feedback.getByLabel('Message').fill('A faint grid over the drawing would help me line up pixels.');
+  await shot(page, 'feedback');
+  await feedback.getByRole('button', { name: 'Send' }).click();
+  await expect(feedback.getByRole('link', { name: /issue #1/ })).toBeVisible();
+  await shot(page, 'feedback-sent');
+  await page.keyboard.press('Escape');
+
   await creator.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Drawing' });
   await shot(page, 'layout-drawing');
   await creator.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Everything' });

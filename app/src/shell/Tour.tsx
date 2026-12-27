@@ -121,7 +121,7 @@ export function Tour({ phone, onOpenTool, onClose }: { phone: boolean; onOpenToo
         aria-label="Tour"
         aria-modal="false"
         className={cn(
-          'fixed z-50 space-y-2 rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
+          'fixed z-[100] space-y-2 rounded-md border border-line bg-bg-2 p-3 text-sm shadow-xl',
           phone ? 'inset-x-3 top-14' : 'right-4 bottom-10 w-80',
         )}
       >
