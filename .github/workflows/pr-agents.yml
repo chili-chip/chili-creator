@@ -1,0 +1,216 @@
+# Two AI agents look at a pull request after CI is green: one reviews the code,
+# tests and docs, one uses the built creator in a browser. A GitHub App posts
+# what they found. A person still decides and merges.
+# How it works, limits and setup: docs/develop/pr-agents.md
+#
+# Both triggers run this file from main, so a pull request cannot change what
+# runs here (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run).
+# No code from a pull request runs outside the browser of the qa job.
+name: PR agents
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  issue_comment:
+    types: [created]
+
+# No job here can write with the workflow token; each lists what more it reads.
+permissions:
+  contents: read
+
+jobs:
+  # Is there a pull request to look at, and does it need QA? Costs no tokens.
+  # The repository variable PR_AGENTS_ENABLED turns everything here on and off.
+  gate:
+    if: >-
+      vars.PR_AGENTS_ENABLED == 'true' && (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.actor.login != 'dependabot[bot]') ||
+        (github.event_name == 'issue_comment' &&
+         github.event.issue.pull_request &&
+         github.event.comment.user.type == 'User' &&
+         startsWith(github.event.comment.body, '/review')))
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      review: ${{ steps.gate.outputs.review }}
+      qa: ${{ steps.gate.outputs.qa }}
+      reply: ${{ steps.gate.outputs.reply }}
+      reason: ${{ steps.gate.outputs.reason }}
+      qaReason: ${{ steps.gate.outputs.qaReason }}
+      number: ${{ steps.gate.outputs.number }}
+      sha: ${{ steps.gate.outputs.sha }}
+      base: ${{ steps.gate.outputs.base }}
+      build_run: ${{ steps.gate.outputs.build_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/pr-agents
+      - id: gate
+        run: node ci/pr-agents/gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Reads the code. No shell, no network tools, no GitHub token.
+  review:
+    needs: gate
+    if: needs.gate.outputs.review == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A newer run for the same pull request replaces this one.
+    concurrency:
+      group: pr-agents-review-${{ needs.gate.outputs.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+    environment:
+      name: pr-agents-claude
+      deployment: false
+    outputs:
+      answer: ${{ steps.agent.outputs.answer }}
+    env:
+      WORK: ${{ github.workspace }}/../work
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: npm 12 from ci/npm (lockfile, updated by Dependabot)
+        run: |
+          npm ci --prefix ci/npm --ignore-scripts --no-audit --no-fund
+          echo "$PWD/ci/npm/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: npm ci --prefix ci/pr-agents --ignore-scripts --no-audit --no-fund
+      - run: npm audit signatures
+        working-directory: ci/pr-agents
+      # The pull request's files, as data for the agent to read: never installed or run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          path: pr
+          persist-credentials: false
+      # Outside the workspace, without git data and links that point elsewhere.
+      - run: |
+          mkdir "$WORK"
+          mv pr "$WORK/pr"
+          rm -rf "$WORK/pr/.git"
+          find "$WORK/pr" -type l -delete
+      - run: node ci/pr-agents/prompt.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+          BASE_SHA: ${{ needs.gate.outputs.base }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
+      - id: agent
+        run: node ci/pr-agents/agent.mjs review
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Uses the creator that CI built, in a browser that reaches only localhost.
+  # The agent has no shell and no files.
+  qa:
+    needs: gate
+    if: needs.gate.outputs.qa == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: pr-agents-qa-${{ needs.gate.outputs.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    environment:
+      name: pr-agents-claude
+      deployment: false
+    outputs:
+      answer: ${{ steps.agent.outputs.answer }}
+    env:
+      WORK: ${{ github.workspace }}/../work
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: npm 12 from ci/npm (lockfile, updated by Dependabot)
+        run: |
+          npm ci --prefix ci/npm --ignore-scripts --no-audit --no-fund
+          echo "$PWD/ci/npm/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: npm ci --prefix ci/pr-agents --ignore-scripts --no-audit --no-fund
+      - run: npm audit signatures
+        working-directory: ci/pr-agents
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+          run-id: ${{ needs.gate.outputs.build_run }}
+          github-token: ${{ github.token }}
+      - run: mkdir "$WORK" && node ci/pr-agents/prompt.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+          BASE_SHA: ${{ needs.gate.outputs.base }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
+      # Both servers start before the step that has the Claude token.
+      - name: Serve the creator and start the browser server
+        run: |
+          python3 -m http.server 4310 --bind 127.0.0.1 --directory dist > /dev/null 2>&1 &
+          (cd "$WORK" && node "$GITHUB_WORKSPACE/ci/pr-agents/node_modules/@playwright/mcp/cli.js" \
+            --port 8931 --config "$GITHUB_WORKSPACE/ci/pr-agents/browser.json" --no-webmcp --output-dir shots) &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://localhost:4310/
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8931/
+      - id: agent
+        run: node ci/pr-agents/agent.mjs qa
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  # Posts the report as the GitHub App. The only job with the App's key, and it
+  # runs no agent and nothing from the pull request.
+  comment:
+    needs: [gate, review, qa]
+    if: >-
+      !cancelled() &&
+      (needs.gate.outputs.review == 'true' || needs.gate.outputs.reply == 'true') &&
+      needs.review.result != 'cancelled' && needs.qa.result != 'cancelled'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    environment:
+      name: pr-agents-comment
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/pr-agents
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PR_AGENTS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PR_AGENTS_APP_KEY }}
+          permission-pull-requests: write
+      - run: node ci/pr-agents/report.mjs
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          PR_NUMBER: ${{ needs.gate.outputs.number }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
+          REASON: ${{ needs.gate.outputs.reason }}
+          QA_REASON: ${{ needs.gate.outputs.qaReason }}
+          REVIEW: ${{ needs.review.outputs.answer }}
+          QA: ${{ needs.qa.outputs.answer }}

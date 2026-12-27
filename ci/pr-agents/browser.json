@@ -1,0 +1,12 @@
+{
+  "browser": {
+    "isolated": true,
+    "launchOptions": {
+      "channel": "chrome",
+      "headless": true,
+      "chromiumSandbox": true,
+      "args": ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"]
+    }
+  },
+  "capabilities": ["core", "vision"]
+}

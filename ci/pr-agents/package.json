@@ -1,0 +1,10 @@
+{
+  "name": "pr-agents",
+  "private": true,
+  "type": "module",
+  "description": "Claude Code and the browser server that the pull request agents run (docs/develop/pr-agents.md), from this lockfile so Dependabot proposes each release and npm ci checks its hash.",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.353",
+    "@playwright/mcp": "0.0.88"
+  }
+}
