@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The lint step compares with HEAD^1: main, before this pull request.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Major only: each run takes the newest security release of the LTS.
@@ -37,6 +39,14 @@ jobs:
       # (and valid provenance where it has one) (chili-platform #199).
       - run: npm audit signatures
       - run: npm run typecheck
+      # Style, accessibility and likely bugs (.oxlintrc.json) as warnings on the
+      # lines. Information only: it never blocks (docs/develop/index.md).
+      - name: Lint the changed files (information only)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          git diff --name-only -z --diff-filter=d HEAD^1 HEAD -- 'app/src/*.ts' 'app/src/*.tsx' 'app/src/*.js' 'e2e/*.ts' 'scripts/*.ts' 'scripts/*.mjs' |
+            xargs -0 -r npx oxlint --format=github
       - run: npm test
       - run: npm run test:pr-agents
       - run: npm run build

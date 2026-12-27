@@ -15,6 +15,7 @@ import { PhoneWorkspace } from './PhoneWorkspace';
 import { applyPreset, layoutPresets } from './presets';
 import { ProjectBar } from './ProjectBar';
 import { Help } from './Help';
+import { SignIn } from './SignIn';
 import { Tour, tourDone } from './Tour';
 import { PHONE, useMediaQuery } from './use-media-query';
 import { fullscreenSupported, toggleFullscreen, useFullscreen } from './use-fullscreen';
@@ -30,12 +31,27 @@ export function App({ creator }: { creator: Creator }) {
 }
 
 function Account() {
+  const { signIn } = useCreator();
   const projects = useProjects();
+  // On a phone the open game's title and buttons need the room.
+  const gameOpen = projects.open.status === 'ready';
   return (
-    <span className="flex min-w-0 items-center gap-2 border-l border-line pl-3 text-xs whitespace-nowrap text-muted">
+    <span
+      className={cn(
+        'min-w-0 items-center gap-2 border-l border-line pl-3 text-xs whitespace-nowrap text-muted',
+        gameOpen ? 'hidden sm:flex' : 'flex',
+      )}
+    >
       <UserRound className="size-4" />
       {projects.profile && <span className="max-w-32 truncate text-text">{projects.profile.displayName}</span>}
-      {projects.mode === 'local' && <span>Not signed in</span>}
+      {projects.mode === 'local' &&
+        (signIn.available ? (
+          <Button size="sm" variant="ghost" className="-mx-2 px-2" onClick={() => signIn.ask('save')}>
+            Sign in
+          </Button>
+        ) : (
+          <span>Not signed in</span>
+        ))}
       {projects.mode === 'unknown' && <span>…</span>}
     </span>
   );
@@ -367,6 +383,8 @@ function Shell({ creator }: { creator: Creator }) {
       {phone && !choosing && toolBar}
 
       {!creator.bridge.embedded && <Toaster theme="dark" position={phone ? 'top-center' : 'bottom-right'} />}
+
+      <SignIn />
 
       {helping && (
         <Help

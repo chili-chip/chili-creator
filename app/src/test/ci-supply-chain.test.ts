@@ -88,3 +88,27 @@ describe('CI supply chain', () => {
     }
   });
 });
+
+describe('CI lint advice (chili-platform #101)', () => {
+  const ci = workflows.find((w) => w.name === 'ci.yml')!.text;
+  const step = ci.slice(ci.indexOf('- name: Lint the changed files')).split(/\n {6}- /)[0]!;
+
+  it('runs oxlint on the files a pull request changes and never blocks', () => {
+    expect(step).toContain("if: github.event_name == 'pull_request'");
+    expect(step).toContain('continue-on-error: true');
+    expect(step).toContain('git diff --name-only -z --diff-filter=d HEAD^1 HEAD');
+    expect(step).toContain('npx oxlint --format=github');
+  });
+
+  it('has the commit to compare with', () => {
+    const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  coverage:'));
+    expect(check).toContain('fetch-depth: 2');
+    expect(check).toContain(step);
+  });
+
+  it('only warns: no rule in .oxlintrc.json is an error', () => {
+    const config = JSON.parse(readFileSync(join(root, '.oxlintrc.json'), 'utf8'));
+    const levels = [...Object.values(config.categories), ...Object.values(config.rules)];
+    expect(new Set(levels)).toEqual(new Set(['warn', 'off']));
+  });
+});

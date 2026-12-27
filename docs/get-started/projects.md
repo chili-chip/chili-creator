@@ -27,6 +27,7 @@ Below **Projects**, a **Released** section lists the games you released. *Buyers
 | **New game** | Top | Starts a blank game in the editor you are in. A blank Bitsy game has a room, the avatar, a cat, tea, a key, three tunes and two blips. Editors with example games list them under it, after **Or start from**. |
 | **Import** | Top | Makes a new game from a `.bitsy` file or a web page exported from the Bitsy editor (`.bitsy`, `.txt`, `.html`) |
 | **Open** | Each row | Opens the game in every tool |
+| **Save to account** | Games in this browser only | Moves the game to your account. Without an account it asks you to sign in first. |
 | **Release** | Project rows | Turns the project into a game you can sell. Asks first, with the AI question. |
 | **Duplicate** | Project rows | Copies the project. The copy is a new project. |
 | **Delete** | Project rows | Deletes the project for good. Asks first: **Keep it** or **Delete for good**. |
@@ -69,7 +70,9 @@ When you reach 30, **New game**, **Import** and **Duplicate** are off. Delete a 
 
 ## Not signed in
 
-Without an account, Projects says *Not signed in: games are saved in this browser only*. **Release** is not there. Sign in on Chili Platform to keep games on your account.
+Without an account, Projects says *Not signed in: games are saved in this browser only*. **Save to account** and **Release** ask you to sign in or create an account first.
+
+After you sign in, the game you had open opens again. Games you made without an account are listed under **On this device**. They do not count towards the 30 games until you choose **Save to account**. See [Without an account](open-the-creator.md#without-an-account).
 
 ## Related
 
