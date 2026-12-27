@@ -31,15 +31,15 @@ export function App({ creator }: { creator: Creator }) {
 }
 
 function Account() {
-  const { projects: store, signIn } = useCreator();
+  const { signIn } = useCreator();
   const projects = useProjects();
-  // On a phone, Save to account takes this place while a guest's game is open.
-  const saving = projects.open.status === 'ready' && store.onDevice(projects.open.project.id) && (projects.mode === 'platform' || signIn.available);
+  // On a phone the open game's title and buttons need the room.
+  const gameOpen = projects.open.status === 'ready';
   return (
     <span
       className={cn(
         'min-w-0 items-center gap-2 border-l border-line pl-3 text-xs whitespace-nowrap text-muted',
-        saving ? 'hidden sm:flex' : 'flex',
+        gameOpen ? 'hidden sm:flex' : 'flex',
       )}
     >
       <UserRound className="size-4" />

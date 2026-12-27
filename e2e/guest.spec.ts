@@ -14,8 +14,8 @@ test('a guest makes and plays a game, signs in, and saves it to the account', as
   await expect(creator.getByRole('status', { name: 'Save state' })).toContainText('Saved in this browser');
 
   // Everything in the top bar fits, on a phone too.
-  const overflow = await creator.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth);
-  expect(overflow).toBe(0);
+  const overflow = () => creator.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth);
+  expect(await overflow()).toBe(0);
 
   await creator.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Play' }).click();
   await creator.getByRole('button', { name: 'Play game' }).click();
@@ -40,6 +40,7 @@ test('a guest makes and plays a game, signs in, and saves it to the account', as
   await expect(creator.getByRole('textbox', { name: 'Game title' })).toHaveValue('Made as a guest');
   await creator.getByRole('button', { name: 'Save to account' }).click();
   await expect(creator.getByRole('button', { name: 'Save to account' })).toHaveCount(0);
+  expect(await overflow()).toBe(0);
   expect(platform.games.map((game) => game.title)).toEqual(['Made as a guest']);
   await expect.poll(() => received(page)).toContainEqual({ type: 'chili-project', id: String(platform.games[0]!.id), v: 2 });
 });
