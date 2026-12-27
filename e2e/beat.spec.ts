@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createFakePlatform } from '../app/src/chili-api/fake-platform';
 import { openInFakePlatform, servePlatform } from './fake-platform';
 import { stroke } from './helpers';
@@ -9,6 +9,25 @@ async function hold(page: Page, key: string) {
   await page.waitForTimeout(80);
   await page.keyboard.up(key);
   await page.waitForTimeout(80);
+}
+
+/**
+ * Walks left until the rule card lights up. A card is lit for about a quarter
+ * of a second, and a rule that wins the game runs only once: the engine then
+ * waits for A. A check after each key press can miss it, so the page itself
+ * notes that the card was lit.
+ */
+async function walkLeftUntilLit(page: Page, card: Locator) {
+  await card.evaluate((element: HTMLElement) => {
+    new MutationObserver(() => {
+      if (element.dataset.lit) element.dataset.wasLit = 'true';
+    }).observe(element, { attributeFilter: ['data-lit'] });
+  });
+  await expect(async () => {
+    await hold(page, 'ArrowLeft');
+    expect(await card.getAttribute('data-was-lit')).toBe('true');
+    // The default pauses grow to a second, too slow for a walk of several cells.
+  }).toPass({ timeout: 15_000, intervals: [0] });
 }
 
 test('makes a Chili Beat game from Blank, adds a rule and wins it', async ({ page }, info) => {
@@ -33,10 +52,7 @@ test('makes a Chili Beat game from Blank, adds a rule and wins it', async ({ pag
 
   // Walk left into the wall: the win card lights up.
   await creator.locator('canvas[aria-label^="Game screen"]').focus();
-  await expect(async () => {
-    await hold(page, 'ArrowLeft');
-    await expect(card).toHaveAttribute('data-lit', 'true', { timeout: 300 });
-  }).toPass({ timeout: 15_000 });
+  await walkLeftUntilLit(page, card);
 });
 
 test('builds a game from Blank with a recipe: paint the flag, walk into it, win', async ({ page }, info) => {
@@ -62,10 +78,7 @@ test('builds a game from Blank with a recipe: paint the flag, walk into it, win'
   await creator.getByRole('button', { name: 'Stop' }).waitFor();
   await creator.locator('canvas[aria-label^="Game screen"]').focus();
   const goal = creator.getByRole('listitem', { name: 'Rule 2' });
-  await expect(async () => {
-    await hold(page, 'ArrowLeft');
-    await expect(goal).toHaveAttribute('data-lit', 'true', { timeout: 300 });
-  }).toPass({ timeout: 15_000 });
+  await walkLeftUntilLit(page, goal);
 });
 
 test('the creator starts on the engine choice; picking Chili Beat lists only its games', async ({ page }) => {
