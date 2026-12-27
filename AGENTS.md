@@ -26,4 +26,10 @@ Write the tests before the code they test. This applies to every change in behav
 - **File format and engine:** `.bitsy` fixtures in `app/src/bitsy/fixtures/` (citsy's `tests/data` and the Bitsy editor's built-in games) must round-trip byte for byte; `app/src/player/citsy.test.ts` runs the real `citsy.wasm` in Node.
 - **End to end:** Playwright in `e2e/`, against the production build, on desktop and phone sizes. `e2e/fake-platform.ts` stands in for the platform's `/creator` page. Run `npm run test:e2e`. For changes that need the real platform, also test on platform-dev.chilichip.eu and list the steps in the PR.
 - **Docs:** a change people can see updates its page in `docs/` (MkDocs, [creator.chilichip.eu](https://creator.chilichip.eu/)) and the screenshots with `npm run docs:screenshots`. Check with `mkdocs build --strict`; see `docs/develop/docs.md`.
-- Run `npm run typecheck`, `npm test` and `npm run test:e2e` before you push; CI runs them all.
+- Run `npm run typecheck`, `npm test` and `npm run test:e2e` before you push, and `npm run test:pr-agents` when you change `ci/pr-agents/`; CI runs them all.
+
+## Pull requests
+
+- Fill in the pull request template. The QA agent tests its acceptance criteria.
+- After CI passes, a bot comments with an AI review and, for visible changes, an AI test ([how it works](docs/develop/pr-agents.md)). Fix each blocker, or answer why it is wrong, then ask for a new report with a `/review` comment.
+- The report is advice. A person approves and merges; an agent never does.

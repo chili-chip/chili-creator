@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:pr-agents": "node --test ci/pr-agents/*.test.mjs",
     "docs:screenshots": "playwright test -c playwright.docs.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint app/src e2e scripts",

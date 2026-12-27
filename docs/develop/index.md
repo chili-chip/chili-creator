@@ -24,6 +24,7 @@ npm run dev           # creator at http://localhost:4301/
 | `npm test` | Unit and component tests (Vitest) |
 | `npm run test:coverage` | The same, with line coverage in `coverage/` |
 | `npm run test:e2e` | Playwright against the production build, on desktop and phone sizes |
+| `npm run test:pr-agents` | Tests of the [pull request agents](pr-agents.md) |
 | `npm run typecheck` | TypeScript, no output |
 | `npm run lint` | [oxlint](https://oxc.rs/docs/guide/usage/linter.html): style, accessibility and likely bugs, as warnings |
 | `npm run build` | The creator into `dist/` |
@@ -39,6 +40,7 @@ CI runs typecheck, the unit tests, the build and the end-to-end tests on every p
 | `citsy/` | The citsy runtime (`citsy.js`, `citsy.wasm`) and web player (`citsy-player.js`), also used by the platform's `/play` page |
 | `e2e/` | Playwright tests. `e2e/fake-platform.ts` stands in for the platform's `/creator` page. |
 | `docs/` | These docs (MkDocs) |
+| `ci/` | What only CI runs: the pinned npm and the [pull request agents](pr-agents.md) |
 | `scripts/` | `prepare.mjs` (builds `dist/` on install) and the docs screenshot script |
 
 ## Code in `app/src`
@@ -92,6 +94,7 @@ Or run `npm link` here and `npm link @chili-chip/creator` in chili-platform-fron
 ## More
 
 - [Platform contract](platform-contract.md): how the platform page and the creator talk
+- [Pull request agents](pr-agents.md): the AI review and test on every pull request
 - [Releasing](releasing.md)
 - [Writing these docs](docs.md)
 - [Overhaul plan](overhaul-plan.md): the plan behind the current creator

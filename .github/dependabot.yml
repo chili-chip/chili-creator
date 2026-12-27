@@ -40,3 +40,14 @@ updates:
       ci-npm:
         patterns:
           - "*"
+  # Claude Code and the browser server of the pull request agents (docs/develop/pr-agents.md).
+  - package-ecosystem: "npm"
+    directory: "/ci/pr-agents"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      ci-pr-agents:
+        patterns:
+          - "*"
