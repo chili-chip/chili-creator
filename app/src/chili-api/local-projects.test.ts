@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createIndexedDbStore, createLocalProjects, createMemoryStore } from './local-projects';
 
 describe('createLocalProjects', () => {
@@ -37,5 +37,39 @@ describe('createLocalProjects', () => {
     const a = await repo.create({ title: 'Saved', data: 'GAME' });
     const again = createLocalProjects(createIndexedDbStore('chili-creator-test'));
     expect(await again.get(a.id)).toMatchObject({ title: 'Saved', data: 'GAME' });
+  });
+
+  // The browser may drop a write after its request succeeded, when the disk is full (chili-platform-frontend#136).
+  describe('when the browser drops the write', () => {
+    const put = IDBObjectStore.prototype.put;
+    afterEach(() => {
+      IDBObjectStore.prototype.put = put;
+    });
+
+    function dropWrites(error: DOMException | null) {
+      IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+        const request = put.apply(this, args);
+        const { transaction } = this;
+        request.addEventListener('success', () => {
+          Object.defineProperty(transaction, 'error', { value: error });
+          transaction.abort();
+        });
+        return request;
+      };
+    }
+
+    it('says that there is no space, and keeps the last saved game', async () => {
+      const repo = createLocalProjects(createIndexedDbStore('chili-creator-full'));
+      const a = await repo.create({ title: 'A', data: 'OLD' });
+      dropWrites(new DOMException('', 'QuotaExceededError'));
+      await expect(repo.update(a.id, { data: 'NEW' })).rejects.toThrow('This browser has no space left');
+      expect(await repo.get(a.id)).toMatchObject({ data: 'OLD' });
+    });
+
+    it('fails for any other reason too', async () => {
+      const repo = createLocalProjects(createIndexedDbStore('chili-creator-dropped'));
+      dropWrites(null);
+      await expect(repo.create({ title: 'A', data: '1' })).rejects.toThrow('The browser did not keep');
+    });
   });
 });

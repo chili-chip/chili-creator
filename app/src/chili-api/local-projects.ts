@@ -26,6 +26,20 @@ function promised<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+function notKept(error: DOMException | null): Error {
+  return error?.name === 'QuotaExceededError'
+    ? new Error('This browser has no space left for your games. Free some space, or save the game to your account.')
+    : new Error(`The browser did not keep the change${error?.message ? `: ${error.message}` : '.'}`);
+}
+
+/** Resolves once the browser has kept the change: a write whose request succeeded can still be dropped, as on a full disk. */
+function kept(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(notKept(transaction.error));
+  });
+}
+
 export function createIndexedDbStore(name = 'chili-creator'): KeyValueStore {
   let db: Promise<IDBDatabase> | null = null;
   function open(): Promise<IDBDatabase> {
@@ -40,10 +54,16 @@ export function createIndexedDbStore(name = 'chili-creator'): KeyValueStore {
   async function store(mode: IDBTransactionMode) {
     return (await open()).transaction('kv', mode).objectStore('kv');
   }
+  async function change(write: (kv: IDBObjectStore) => void): Promise<void> {
+    const kv = await store('readwrite');
+    const done = kept(kv.transaction);
+    write(kv);
+    return done;
+  }
   return {
     get: async <T,>(key: string) => (await promised((await store('readonly')).get(key))) as T | undefined,
-    set: async (key, value) => void (await promised((await store('readwrite')).put(value, key))),
-    delete: async (key) => void (await promised((await store('readwrite')).delete(key))),
+    set: (key, value) => change((kv) => kv.put(value, key)),
+    delete: (key) => change((kv) => kv.delete(key)),
     keys: async () => (await promised((await store('readonly')).getAllKeys())).map(String),
   };
 }
