@@ -41,7 +41,7 @@ These limits do not make the agents right. They can miss a bug, or be talked int
 
 ## Set up
 
-1. Register a GitHub App in the organisation with one permission, **Pull requests: read and write**, and no webhook. Install it on this repository only.
+1. Register a GitHub App in the organisation with one permission, **Pull requests: read and write**, and no webhook. Generate its private key, because GitHub asks for one before the App can be installed. Then install it on this repository only.
 2. Create two environments, and allow only the branch `main` to use them:
 
     | Environment | Holds |
