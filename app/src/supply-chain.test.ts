@@ -5,12 +5,12 @@ const read = (path: string) => readFileSync(path, 'utf8');
 
 describe('npm supply chain', () => {
   // npm reads the .npmrc next to the package.json, so each one needs its own.
-  it.each(['.npmrc', 'ci/npm/.npmrc'])('%s skips releases younger than 7 days', (path) => {
+  it.each(['.npmrc', 'ci/npm/.npmrc', 'ci/pr-agents/.npmrc'])('%s skips releases younger than 7 days', (path) => {
     expect(read(path).split('\n')).toContain('min-release-age=7');
   });
 
   // Every folder with dependencies, each with the 7-day wait. Security updates ignore it.
-  it.each(['github-actions /', 'npm /', 'npm /ci/npm', 'pip /docs'])('Dependabot waits 7 days: %s', (entry) => {
+  it.each(['github-actions /', 'npm /', 'npm /ci/npm', 'npm /ci/pr-agents', 'pip /docs'])('Dependabot waits 7 days: %s', (entry) => {
     const [ecosystem, directory] = entry.split(' ');
     const blocks = read('.github/dependabot.yml').split('- package-ecosystem: ').slice(1);
     const block = blocks.find((b) => b.startsWith(`"${ecosystem}"\n    directory: "${directory}"\n`));
